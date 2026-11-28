@@ -24,11 +24,20 @@ export interface TeamMember {
   id: string;
   name: string;
   role: string;
+<<<<<<< HEAD
   domain: 'Core' | 'Technical' | 'Design & Media' | 'Operations & Logistics';
   image: string;
   github?: string;
   linkedin?: string;
   twitter?: string;
+=======
+  domain: 'Tech' | 'PR and Marketing' | 'Media' | 'Design' | 'Documentation' | 'Research' | 'Core';
+  dept: string;
+  year: string;
+  image?: string;
+  github?: string;
+  linkedin?: string;
+>>>>>>> home-ajay
 }
 
 export interface FacultyCoordinator {
@@ -36,21 +45,44 @@ export interface FacultyCoordinator {
   name: string;
   designation: string;
   department: string;
+<<<<<<< HEAD
   image: string;
+=======
+  image?: string;
+>>>>>>> home-ajay
   email: string;
   linkedin?: string;
 }
 
 export interface VisionMission {
+<<<<<<< HEAD
+=======
+  introduction: string;
+>>>>>>> home-ajay
   vision: string;
   mission: string;
   objectives: string[];
 }
 
+<<<<<<< HEAD
+=======
+export interface ContactInfo {
+  instagram: string;
+  linkedin: string;
+  email: string;
+  contactPerson: string;
+  clubWebsite: string;
+}
+
+>>>>>>> home-ajay
 export interface SiteContent {
   announcements: Announcement[];
   events: EventItem[];
   team: TeamMember[];
   faculty: FacultyCoordinator[];
   visionMission: VisionMission;
+<<<<<<< HEAD
+=======
+  contact: ContactInfo;
+>>>>>>> home-ajay
 }
