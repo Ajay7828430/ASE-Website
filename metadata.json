@@ -1,0 +1,6 @@
+{
+  "name": "Advanced Software Engineering (ASE) Club - NMIT",
+  "description": "Official portal of the Advanced Software Engineering (ASE) Club, Department of Information Science and Engineering, Nmit Bengaluru. Crafting Scalable Code, Engineering Future Systems.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
