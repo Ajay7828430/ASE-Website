@@ -21,6 +21,9 @@ export default function AboutPage({ content, setContent, isAdmin, onOpenJoin }: 
 
   // Add Member Modal State
   const [showAddMember, setShowAddMember] = useState(false);
+  const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
+  const [savingMember, setSavingMember] = useState(false);
+  const [teamError, setTeamError] = useState('');
   const [newMember, setNewMember] = useState<Partial<TeamMember>>({
     name: '', role: 'MEMBER', domain: 'Tech', dept: 'ISE', year: '2'
   });
@@ -39,31 +42,139 @@ export default function AboutPage({ content, setContent, isAdmin, onOpenJoin }: 
     setIsEditingClub(false);
   };
 
-  const handleAddMember = (e: React.FormEvent) => {
+  const handleAddMember = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newMember.name || !newMember.role) return;
-    const member: TeamMember = {
-      id: `member-${Date.now()}`,
+    const member = {
       name: newMember.name,
       role: newMember.role,
       domain: newMember.domain || activeDomain,
       dept: newMember.dept || 'ISE',
       year: newMember.year || '2'
     };
-    setContent({
-      ...content,
-      team: [...content.team, member]
-    });
-    setNewMember({ name: '', role: 'MEMBER', domain: activeDomain, dept: 'ISE', year: '2' });
-    setShowAddMember(false);
+
+    setSavingMember(true);
+    setTeamError('');
+    try {
+      const response = await fetch(editingMemberId ? `/api/about/team/${encodeURIComponent(editingMemberId)}` : '/api/about/team', {
+        method: editingMemberId ? 'PUT' : 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(member),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Could not save this team member.');
+
+      setContent((current) => ({
+        ...current,
+        team: editingMemberId
+          ? current.team.map((teamMember) => teamMember.id === editingMemberId ? result : teamMember)
+          : [...current.team, result],
+      }));
+      setNewMember({ name: '', role: 'MEMBER', domain: activeDomain, dept: 'ISE', year: '2' });
+      setEditingMemberId(null);
+      setShowAddMember(false);
+    } catch (requestError) {
+      setTeamError(requestError instanceof Error ? requestError.message : 'Could not save this team member.');
+    } finally {
+      setSavingMember(false);
+    }
   };
 
-  const handleDeleteMember = (id: string) => {
-    setContent({
-      ...content,
-      team: content.team.filter(m => m.id !== id)
-    });
+  const handleDeleteMember = async (id: string) => {
+    setTeamError('');
+    try {
+      const response = await fetch(`/api/about/team/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Could not delete this team member.');
+      setContent((current) => ({ ...current, team: current.team.filter((member) => member.id !== id) }));
+    } catch (requestError) {
+      setTeamError(requestError instanceof Error ? requestError.message : 'Could not delete this team member.');
+    }
   };
+
+  const beginAddMember = (domain: TeamMember['domain']) => {
+    setActiveDomain(domain);
+    setNewMember({ name: '', role: 'MEMBER', domain, dept: 'ISE', year: '2' });
+    setEditingMemberId(null);
+    setTeamError('');
+    setShowAddMember(true);
+  };
+
+  const beginEditMember = (member: TeamMember) => {
+    setActiveDomain(member.domain);
+    setNewMember({ ...member });
+    setEditingMemberId(member.id);
+    setTeamError('');
+    setShowAddMember(true);
+  };
+
+  const closeMemberForm = () => {
+    setShowAddMember(false);
+    setEditingMemberId(null);
+  };
+
+  const memberForm = isAdmin && showAddMember && (
+    <form onSubmit={handleAddMember} className="glass-panel p-6 rounded-3xl border border-indigo-500/40 space-y-4 animate-in fade-in">
+      <h3 className="font-bold text-white text-sm">
+        {editingMemberId ? 'Edit' : 'Add'} Member to {newMember.domain || activeDomain}
+      </h3>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <input
+          type="text"
+          placeholder="Full Name"
+          required
+          value={newMember.name || ''}
+          onChange={event => setNewMember({ ...newMember, name: event.target.value })}
+          className="bg-[#0a0d14] border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white"
+        />
+        <input
+          type="text"
+          placeholder="Role (e.g. MEMBER or Domain Lead)"
+          required
+          value={newMember.role || ''}
+          onChange={event => setNewMember({ ...newMember, role: event.target.value })}
+          className="bg-[#0a0d14] border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white"
+        />
+        <input
+          type="text"
+          placeholder="Dept (e.g. ISE, CSE)"
+          required
+          value={newMember.dept || ''}
+          onChange={event => setNewMember({ ...newMember, dept: event.target.value })}
+          className="bg-[#0a0d14] border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white"
+        />
+        <input
+          type="text"
+          placeholder="Year (e.g. 1, 2, 3)"
+          required
+          value={newMember.year || ''}
+          onChange={event => setNewMember({ ...newMember, year: event.target.value })}
+          className="bg-[#0a0d14] border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white"
+        />
+        <select
+          aria-label="Team domain"
+          value={newMember.domain || activeDomain}
+          onChange={event => setNewMember({ ...newMember, domain: event.target.value as TeamMember['domain'] })}
+          className="bg-[#0a0d14] border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white"
+        >
+          {domainsList.map((domain) => <option key={domain} value={domain}>{domain}</option>)}
+        </select>
+      </div>
+      {teamError && <p role="alert" className="text-xs text-rose-300">{teamError}</p>}
+      <div className="flex justify-end gap-3">
+        <button type="button" onClick={closeMemberForm} className="px-4 py-2 text-xs text-slate-300 hover:bg-white/5 rounded-xl">
+          Cancel
+        </button>
+        <button type="submit" disabled={savingMember} className="bg-indigo-600 text-white px-5 py-2 rounded-xl text-xs font-semibold btn-pop disabled:opacity-50">
+          {savingMember ? 'Saving…' : editingMemberId ? 'Save Changes' : 'Add Member'}
+        </button>
+      </div>
+    </form>
+  );
 
   const filteredTeam = content.team.filter(t => t.domain === activeDomain);
 
@@ -232,6 +343,19 @@ export default function AboutPage({ content, setContent, isAdmin, onOpenJoin }: 
             <p className="text-sm text-slate-400 mt-1">The core committee coordinates the club’s activities, events and student participation.</p>
           </div>
 
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => showAddMember && activeDomain === 'Core' ? closeMemberForm() : beginAddMember('Core')}
+              className="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-xl text-xs font-semibold btn-pop flex items-center gap-2"
+            >
+              <Plus className="w-4 h-4" /> {showAddMember && activeDomain === 'Core' ? 'Close Form' : 'Add Core Committee Member'}
+            </button>
+          )}
+
+          {activeDomain === 'Core' && memberForm}
+          {activeDomain === 'Core' && teamError && !showAddMember && <p role="alert" className="text-xs text-rose-300">{teamError}</p>}
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {content.team.filter(t => t.domain === 'Core').map((member) => (
               <div key={member.id} className="glass-panel glass-panel-hover p-6 rounded-3xl border border-white/10 space-y-4 text-center">
@@ -249,6 +373,26 @@ export default function AboutPage({ content, setContent, isAdmin, onOpenJoin }: 
                   <span>•</span>
                   <span>Year: <strong className="text-white">{member.year}</strong></span>
                 </div>
+                {isAdmin && (
+                  <div className="flex justify-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => beginEditMember(member)}
+                      className="p-2 rounded-lg bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/20 transition-colors"
+                      aria-label={`Edit ${member.name}`}
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteMember(member.id)}
+                      className="p-2 rounded-lg bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 transition-colors"
+                      aria-label={`Delete ${member.name}`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -264,10 +408,13 @@ export default function AboutPage({ content, setContent, isAdmin, onOpenJoin }: 
           </div>
 
           <div className="flex flex-wrap items-center gap-2 glass-panel p-2 rounded-2xl border border-white/10">
-            {(['Tech', 'PR and Marketing', 'Media', 'Design', 'Documentation', 'Research'] as const).map((domain) => (
+            {domainsList.map((domain) => (
               <button
                 key={domain}
-                onClick={() => setActiveDomain(domain)}
+                onClick={() => {
+                  setActiveDomain(domain);
+                  if (!editingMemberId) setNewMember((current) => ({ ...current, domain }));
+                }}
                 className={`px-4 py-2 rounded-xl text-xs font-semibold btn-pop ${
                   activeDomain === domain
                     ? 'bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-md glow-border'
@@ -283,68 +430,16 @@ export default function AboutPage({ content, setContent, isAdmin, onOpenJoin }: 
         {isAdmin && (
           <div className="flex justify-end">
             <button
-              onClick={() => setShowAddMember(!showAddMember)}
+              onClick={() => showAddMember && activeDomain !== 'Core' ? closeMemberForm() : beginAddMember(activeDomain)}
               className="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-xl text-xs font-semibold btn-pop flex items-center gap-2"
             >
-              <Plus className="w-4 h-4" /> Add Team Member to {activeDomain}
+              <Plus className="w-4 h-4" /> {showAddMember && activeDomain !== 'Core' ? 'Close Form' : `Add Team Member to ${activeDomain}`}
             </button>
           </div>
         )}
 
-        {isAdmin && showAddMember && (
-          <form onSubmit={handleAddMember} className="glass-panel p-6 rounded-3xl border border-indigo-500/40 space-y-4 animate-in fade-in">
-            <h3 className="font-bold text-white text-sm">Add Member to {activeDomain} Domain</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-              <input
-                type="text"
-                placeholder="Full Name"
-                required
-                value={newMember.name || ''}
-                onChange={e => setNewMember({ ...newMember, name: e.target.value })}
-                className="bg-[#0a0d14] border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white"
-              />
-              <input
-                type="text"
-                placeholder="Role (e.g. MEMBER or Domain Lead)"
-                required
-                value={newMember.role || ''}
-                onChange={e => setNewMember({ ...newMember, role: e.target.value })}
-                className="bg-[#0a0d14] border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white"
-              />
-              <input
-                type="text"
-                placeholder="Dept (e.g. ISE, CSE)"
-                required
-                value={newMember.dept || ''}
-                onChange={e => setNewMember({ ...newMember, dept: e.target.value })}
-                className="bg-[#0a0d14] border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white"
-              />
-              <input
-                type="text"
-                placeholder="Year (e.g. 1, 2, 3)"
-                required
-                value={newMember.year || ''}
-                onChange={e => setNewMember({ ...newMember, year: e.target.value })}
-                className="bg-[#0a0d14] border border-white/15 rounded-xl px-4 py-2.5 text-sm text-white"
-              />
-            </div>
-            <div className="flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setShowAddMember(false)}
-                className="px-4 py-2 text-xs text-slate-300 hover:bg-white/5 rounded-xl"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="bg-indigo-600 text-white px-5 py-2 rounded-xl text-xs font-semibold btn-pop"
-              >
-                Add Member
-              </button>
-            </div>
-          </form>
-        )}
+        {activeDomain !== 'Core' && memberForm}
+        {activeDomain !== 'Core' && teamError && !showAddMember && <p role="alert" className="text-xs text-rose-300">{teamError}</p>}
 
         {/* Domain Members Table / Grid */}
         <div className="glass-panel glass-panel-hover p-6 sm:p-8 rounded-3xl border border-white/10 space-y-6">
@@ -390,11 +485,20 @@ export default function AboutPage({ content, setContent, isAdmin, onOpenJoin }: 
                     <td className="py-4 px-4 font-mono text-slate-300">{member.dept}</td>
                     <td className="py-4 px-4 font-mono text-slate-300">{member.year}</td>
                     {isAdmin && (
-                      <td className="py-4 px-4 text-right">
+                      <td className="py-4 px-4 text-right whitespace-nowrap">
                         <button
-                          onClick={() => handleDeleteMember(member.id)}
-                          className="p-1.5 rounded-lg bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 transition-colors"
-                          title="Delete member"
+                          type="button"
+                          onClick={() => beginEditMember(member)}
+                          className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-300 hover:bg-indigo-500/20 transition-colors"
+                          aria-label={`Edit ${member.name}`}
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteMember(member.id)}
+                          className="ml-1 p-1.5 rounded-lg bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 transition-colors"
+                          aria-label={`Delete ${member.name}`}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>

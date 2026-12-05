@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { SiteContent } from './types';
 import { initialSiteContent } from './data/initialData';
 import BackgroundCanvas from './components/BackgroundCanvas';
@@ -6,6 +6,7 @@ import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import MasterLoginModal from './components/MasterLoginModal';
 import RegistrationModal from './components/RegistrationModal';
+import PageLoader from './components/PageLoader';
 
 import HomePage from './pages/HomePage';
 import AboutPage from './pages/AboutPage';
@@ -14,9 +15,9 @@ import JoinUsPage from './pages/JoinUsPage';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<string>('home');
-  const [isAdmin, setIsAdmin] = useState<boolean>(() => {
-    return localStorage.getItem('ase_is_admin') === 'true';
-  });
+  const [isPageLoading, setIsPageLoading] = useState(true);
+  const handlePageLoadComplete = useCallback(() => setIsPageLoading(false), []);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState<boolean>(false);
   const [isJoinModalOpen, setIsJoinModalOpen] = useState<boolean>(false);
 
@@ -37,12 +38,76 @@ export default function App() {
   }, [siteContent]);
 
   useEffect(() => {
-    localStorage.setItem('ase_is_admin', isAdmin ? 'true' : 'false');
-  }, [isAdmin]);
+    let cancelled = false;
+    fetch('/api/auth/me', { credentials: 'same-origin' })
+      .then((response) => response.json())
+      .then((session) => {
+        if (!cancelled) setIsAdmin(session.authenticated === true);
+      })
+      .catch(() => {
+        if (!cancelled) setIsAdmin(false);
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/about/team')
+      .then((response) => {
+        if (!response.ok) throw new Error('Team database is unavailable.');
+        return response.json();
+      })
+      .then((team) => {
+        if (!cancelled && Array.isArray(team)) {
+          setSiteContent((current) => ({ ...current, team }));
+        }
+      })
+      .catch(() => {
+        // Keep the bundled team list visible if the database has not been configured yet.
+      });
+    return () => { cancelled = true; };
+  }, []);
+
+  const handleAdminLogout = useCallback(async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+    } catch {
+      // Clear the local admin view even if the server is temporarily unavailable.
+    } finally {
+      setIsAdmin(false);
+    }
+  }, []);
 
   // Scroll to top on tab change
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [activeTab]);
+
+  // Reveal each section as it enters the viewport while scrolling.
+  useEffect(() => {
+    const sections = document.querySelectorAll('main section');
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (reduceMotion || !('IntersectionObserver' in window)) {
+      sections.forEach((section) => section.classList.add('scroll-reveal', 'is-visible'));
+      return;
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+
+    sections.forEach((section) => {
+      section.classList.add('scroll-reveal');
+      observer.observe(section);
+    });
+
+    return () => observer.disconnect();
   }, [activeTab]);
 
   return (
@@ -50,17 +115,19 @@ export default function App() {
       {/* Interactive Mouse-Shaking Background Canvas */}
       <BackgroundCanvas />
 
+      {isPageLoading && <PageLoader onComplete={handlePageLoadComplete} />}
+
       {/* Navigation Header with Master Login */}
       <Navbar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
         isAdmin={isAdmin}
         onOpenLogin={() => setIsLoginModalOpen(true)}
-        onLogout={() => setIsAdmin(false)}
+        onLogout={() => { void handleAdminLogout(); }}
       />
 
       {/* Main Content Router */}
-      <main className="flex-grow z-10">
+      <main key={activeTab} className="flex-grow z-10 page-enter">
         {activeTab === 'home' && (
           <HomePage
             content={siteContent}

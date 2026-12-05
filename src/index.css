@@ -78,3 +78,117 @@
 .animate-pulse-glow {
   animation: pulseGlow 4s ease-in-out infinite;
 }
+
+/* Scroll and page transitions */
+.scroll-reveal {
+  opacity: 0;
+  transform: translateY(26px);
+  transition: opacity 650ms ease, transform 650ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.scroll-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.page-enter {
+  animation: pageEnter 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes pageEnter {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* First-load progress screen */
+.page-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(49, 46, 129, 0.24), transparent 48%),
+    #07090e;
+  color: #f8fafc;
+  animation: loaderFadeIn 350ms ease-out both;
+}
+
+.page-loader-content {
+  width: min(320px, calc(100vw - 48px));
+  text-align: center;
+}
+
+.page-loader-logo {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 20px;
+  border: 1px solid rgba(129, 140, 248, 0.5);
+  border-radius: 20px;
+  background: linear-gradient(135deg, #4f46e5, #2563eb);
+  box-shadow: 0 0 36px rgba(99, 102, 241, 0.35);
+  animation: loaderPulse 1.8s ease-in-out infinite;
+}
+
+.page-loader-title {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.page-loader-caption {
+  margin: 6px 0 28px;
+  color: #94a3b8;
+  font-size: 0.875rem;
+}
+
+.page-loader-track {
+  height: 7px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.page-loader-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #6366f1, #3b82f6, #22d3ee);
+  box-shadow: 0 0 18px rgba(59, 130, 246, 0.6);
+  transition: width 100ms linear;
+}
+
+.page-loader-percent {
+  margin: 10px 0 0;
+  color: #c7d2fe;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes loaderPulse {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes loaderFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-reveal,
+  .page-enter {
+    opacity: 1;
+    transform: none;
+    animation: none;
+    transition: none;
+  }
+
+  .page-loader-logo {
+    animation: none;
+  }
+}
